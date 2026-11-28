@@ -125,7 +125,7 @@ const STACK: { name: string; items: string[] }[] = [
   { name: "Deep learning", items: ["TensorFlow", "Keras", "TensorFlow Lite"] },
   { name: "Big data", items: ["Apache Kafka", "Apache Spark", "HDFS", "Docker"] },
   { name: "Databases", items: ["PostgreSQL", "PostGIS", "MySQL", "MongoDB", "DuckDB"] },
-  { name: "Apps and visualization", items: ["Flutter", "Laravel", "Streamlit", "matplotlib", "seaborn"] },
+  { name: "Apps and visualization", items: ["Flutter", "Laravel", "Streamlit", "Power BI", "matplotlib", "seaborn"] },
 ];
 const K = ["var(--c1)", "var(--c2)", "var(--c3)"];
 
