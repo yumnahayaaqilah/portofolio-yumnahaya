@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { getProject, projects } from "@/lib/projects";
 import { AmesDemo, AnemifyDemo, StreamingDemo } from "./Demos";
-import { CountUp, Reveal, Zoom } from "./ui";
+import { CountUp, Reveal } from "./ui";
 import { Footer } from "./Sections";
 
 const demos = { streaming: StreamingDemo, anemify: AnemifyDemo, ames: AmesDemo };
@@ -114,17 +114,6 @@ export default function CaseStudy({ slug }: { slug: string }) {
             <Reveal>
               <Demo />
             </Reveal>
-            {p.report && (
-              <Reveal delay={0.1}>
-                <h3 style={{ fontSize: 18, margin: "40px 0 6px" }}>{p.report.title}</h3>
-                <p className="figcap" style={{ margin: "0 0 16px" }}>{p.report.intro}</p>
-                <div style={{ display: "grid", gap: 24 }}>
-                  {p.report.images.map((im) => (
-                    <Zoom key={im.src} src={im.src} alt={im.alt} caption={im.caption} />
-                  ))}
-                </div>
-              </Reveal>
-            )}
           </Row>
 
           <Row label="04 · The core insight" title="What I learned">

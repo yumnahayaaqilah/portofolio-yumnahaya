@@ -64,19 +64,32 @@ export function StreamingDemo() {
       </div>
       <div className="demo">
         <span className="demo-label">Streamlit dashboard. Swipe or pick a tab.</span>
-        <DashSlider />
+        <ImgSlider id="dash" items={DASH} />
+      </div>
+      <div className="demo">
+        <span className="demo-label">Power BI report. Swipe or pick a page.</span>
+        <ImgSlider id="pbi" items={PBI} light />
       </div>
     </>
   );
 }
 
-const DASH = [
+const DASH: readonly Slide[] = [
   { key: "pipeline", label: "Pipeline", src: "/assets/dash-pipeline.webp", alt: "Pipeline tab: pipeline status, latest scored sessions, and daily volume and purchase rate with anomalies", cap: "Pipeline status, latest scored sessions, and daily volume with anomaly flags." },
-  { key: "model", label: "Model", src: "/assets/dash-model.webp", alt: "Model tab: daily AUC and Precision at 5 percent, model weights over time, purchase rate by score decile, and a flagging simulation", cap: "Sessions in the top 10% of scores buy at 35%, vs 8.4% overall. Flagging the top 11% gives the best F1 (0.39, lift 4.1x)." },
+  { key: "model", label: "Model", src: "/assets/dash-model.webp", alt: "Model tab: daily AUC and Precision at 5 percent, model weights over time, purchase rate by score decile, and a flagging simulation", cap: "Across all seven months, including the model's warm-up weeks: the top 10% of scores buy at 35% vs 8.4% overall, and flagging the top 11% gives the best F1 (0.39, lift 4.1x). On the test period alone the best F1 is 0.42." },
   { key: "customers", label: "Customers", src: "/assets/dash-customers.webp", alt: "Customer tab: purchase rate by cart and price, shopping funnel, purchases by category, abandoned carts and purchase rate by hour", cap: "Shopping funnel, purchase rate by cart and price, abandoned carts and purchase rate by hour." },
-] as const;
+];
 
-function DashSlider() {
+const PBI = [
+  { key: "summary", label: "Summary", src: "/assets/pbi-ringkasan.webp", alt: "Power BI summary page: KPI cards, daily purchase rate trend and purchase rate by score segment", cap: "9.2% of test-period sessions buy; the top 5% of scores buy at 42.0% (lift 4.6x)." },
+  { key: "model", label: "Model", src: "/assets/pbi-model.webp", alt: "Power BI model page: ROC-AUC and PR-AUC per model, calibration by score decile, precision and recall trade-off, and daily ROC-AUC", cap: "Online LR matches batch LR (0.735 vs 0.734), scores are calibrated, and flagging about 10% of sessions balances precision and recall." },
+  { key: "segments", label: "Segments", src: "/assets/pbi-segmen.webp", alt: "Power BI segment page: segment table, share of sessions vs buyers, and purchase rate by cart count and price", cap: "The top 5% of sessions bring 22.9% of buyers; price matters mainly when the session has a cart." },
+  { key: "categories", label: "Categories & time", src: "/assets/pbi-kategori.webp", alt: "Power BI category and time page: purchase rate heatmap by hour and weekday, purchase to cart ratio by category, and category volumes", cap: "Purchase rate peaks around 07 to 10 UTC and on Sundays; electronics make up 71.7% of carts." },
+];
+
+type Slide = { key: string; label: string; src: string; alt: string; cap: string };
+
+function ImgSlider({ id, items, light = false }: { id: string; items: readonly Slide[]; light?: boolean }) {
   const [i, setI] = useState(0);
   const [w, setW] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
@@ -87,15 +100,15 @@ function DashSlider() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const go = (n: number) => setI(Math.max(0, Math.min(DASH.length - 1, n)));
+  const go = (n: number) => setI(Math.max(0, Math.min(items.length - 1, n)));
   return (
     <>
-      <Seg id="dash" value={DASH[i].key} onChange={(k) => go(DASH.findIndex((d) => d.key === k))} options={DASH.map((d) => ({ key: d.key, label: d.label }))} />
-      <div className="slider" ref={ref}>
+      <Seg id={id} value={items[i].key} onChange={(k) => go(items.findIndex((d) => d.key === k))} options={items.map((d) => ({ key: d.key, label: d.label }))} />
+      <div className="slider" ref={ref} style={light ? { background: "#f3f4f6" } : undefined}>
         <motion.div
           className="slider-track"
           drag="x"
-          dragConstraints={{ left: -w * (DASH.length - 1), right: 0 }}
+          dragConstraints={{ left: -w * (items.length - 1), right: 0 }}
           dragElastic={0.15}
           animate={{ x: -i * w }}
           transition={{ type: "spring", stiffness: 260, damping: 30 }}
@@ -104,7 +117,7 @@ function DashSlider() {
             else if (info.offset.x > w / 5 || info.velocity.x > 400) go(i - 1);
           }}
         >
-          {DASH.map((d) => (
+          {items.map((d) => (
             <div className="slide" key={d.key}>
               <img src={d.src} alt={d.alt} draggable={false} />
             </div>
@@ -114,12 +127,13 @@ function DashSlider() {
       <div className="slider-bar">
         <AnimatePresence mode="wait">
           <motion.p key={i} className="figcap" style={{ margin: 0, flex: 1, minWidth: 200 }} {...swap}>
-            {DASH[i].cap}
+            {items[i].cap}
           </motion.p>
         </AnimatePresence>
         <div className="arrows">
+          <a className="full" href={items[i].src} target="_blank" rel="noopener">Full size ↗</a>
           <button onClick={() => go(i - 1)} disabled={i === 0} aria-label="Previous tab">←</button>
-          <button onClick={() => go(i + 1)} disabled={i === DASH.length - 1} aria-label="Next tab">→</button>
+          <button onClick={() => go(i + 1)} disabled={i === items.length - 1} aria-label="Next tab">→</button>
         </div>
       </div>
     </>

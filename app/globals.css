@@ -303,7 +303,8 @@ footer .w { display: flex; justify-content: space-between; flex-wrap: wrap; gap:
 .slide { flex: 0 0 100%; }
 .slide img { width: 100%; pointer-events: none; user-select: none; }
 .slider-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
-.arrows { display: flex; gap: 8px; }
+.arrows { display: flex; gap: 8px; align-items: center; }
+.arrows .full { font-size: 14px; font-weight: 700; color: var(--tx); margin-right: 6px; white-space: nowrap; }
 .arrows button { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--tx); background: var(--sf); color: var(--tx); font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 var(--tx); }
 .arrows button:disabled { opacity: .35; cursor: default; }
 @media (max-width: 720px) { body { padding-top: 78px; } .nav { top: 10px; } .seg button { padding: 8px 12px; font-size: 14px; } }

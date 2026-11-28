@@ -19,7 +19,6 @@ export type Project = {
   limits: string[];
   tags: string[];
   repo: string;
-  report?: { title: string; intro: string; images: { src: string; alt: string; caption: string }[] };
 };
 
 export const projects: Project[] = [
@@ -80,14 +79,6 @@ export const projects: Project[] = [
     ],
     tags: ["Apache Kafka", "Spark Structured Streaming", "HDFS", "River", "PostgreSQL", "DuckDB", "Streamlit", "Power BI", "DAX", "Docker"],
     repo: "https://github.com/yumnahayaaqilah/kappa-purchase-intent",
-    report: {
-      title: "Power BI report",
-      intro: "Two of the four report pages. All four are in the repository README.",
-      images: [
-        { src: "/assets/pbi-ringkasan.webp", alt: "Power BI summary page: KPI cards, daily purchase rate trend and purchase rate by score segment", caption: "Summary: 9.2% of test-period sessions buy; the top 5% of scores buy at 42.0% (lift 4.6x)." },
-        { src: "/assets/pbi-segmen.webp", alt: "Power BI customer segment page: segment table, share of sessions vs buyers, and purchase rate by cart count and price", caption: "Segments: the top 5% of sessions bring 22.9% of buyers, and price matters mainly when the session has a cart." },
-      ],
-    },
   },
   {
     slug: "anemify",
