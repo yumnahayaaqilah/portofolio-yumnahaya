@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const p = getProject(slug);
   if (!p) return {};
-  return { title: `${p.name} · Yumna Haya Aqilah`, description: p.subtitle };
+  return { title: `${p.name} by Yumna Haya Aqilah`, description: p.subtitle };
 }
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {

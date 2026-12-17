@@ -1,13 +1,16 @@
 import Link from "next/link";
+import Cat from "@/components/Cat";
 
 export default function NotFound() {
   return (
-    <section className="hero">
+    <section className="lost">
       <div className="w">
-        <h1 className="big-title">404.</h1>
-        <p className="lede">This page doesn&apos;t exist.</p>
+        <Cat />
+        <h1>This page doesn&apos;t exist</h1>
+        <p className="lede">The cat looked everywhere. The link may be old, but everything is reachable from the home page.</p>
         <div className="btns">
-          <Link className="btn p" href="/">Back home</Link>
+          <Link className="btn solid" href="/#projects">See my projects</Link>
+          <Link className="btn" href="/">Go home</Link>
         </div>
       </div>
     </section>

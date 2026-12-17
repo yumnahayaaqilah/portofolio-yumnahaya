@@ -1,26 +1,149 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { ENGINE_LIFE, LAST_FLIGHT, trueLife } from "@/lib/engine";
+import EngineChart from "./EngineChart";
+import PhoneDemo from "./PhoneDemo";
+import RocDemo from "./RocDemo";
 import { Zoom } from "./ui";
 
-const swap = {
-  initial: { opacity: 0, y: 12 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -12 },
-  transition: { type: "spring", stiffness: 300, damping: 26 },
-} as const;
-
-function Seg<T extends string>({ id, options, value, onChange }: { id: string; options: { key: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+function Seg<T extends string>({ label, options, value, onChange }: { label: string; options: { key: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="seg" role="group">
+    <div className="seg" role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.key} className={value === o.key ? "on" : ""} aria-pressed={value === o.key} onClick={() => onChange(o.key)}>
-          {value === o.key && <motion.span layoutId={`seg-${id}`} className="pill" transition={{ type: "spring", stiffness: 380, damping: 30 }} />}
-          <span>{o.label}</span>
-        </button>
+        <button key={o.key} aria-pressed={value === o.key} onClick={() => onChange(o.key)}>{o.label}</button>
       ))}
     </div>
+  );
+}
+
+/* ---------- Predictive maintenance ---------- */
+export function EngineDemo() {
+  const [at, setAt] = useState(130);
+  const [pred, low, high] = ENGINE_LIFE[at - 1];
+  return (
+    <>
+      <div className="demo">
+        <h3>Follow one engine to the end of its life</h3>
+        <p>Move the slider. The estimate gets sharper as failure comes closer. The model never saw this engine during training.</p>
+        <EngineChart at={at} />
+        <input type="range" min={1} max={LAST_FLIGHT} value={at} onChange={(e) => setAt(+e.target.value)} aria-label="Flights completed" />
+        <dl className="reads">
+          <div><dt>Flights completed</dt><dd>{at}</dd></div>
+          <div><dt>Predicted flights left</dt><dd>{Math.round(pred)}</dd></div>
+          <div><dt>90% interval</dt><dd>{Math.round(low)} to {Math.round(high)}</dd></div>
+          <div><dt>True flights left</dt><dd>{trueLife(at)}{trueLife(at) === 125 && "+"}</dd></div>
+        </dl>
+        <p className="note">Engine 99, the middle one of 100 when ranked by error. Life is capped at 125 flights, because engines show little wear before that. Values are read from the chart in the repository, so they are rounded.</p>
+      </div>
+      <Savings />
+    </>
+  );
+}
+
+/* The markers of the chart in the repository: [assumption, OR-Tools plan, simple rule], saving in percent. */
+const SAVINGS = {
+  failure: {
+    label: "Cost of a failure",
+    points: [["5 services", 33, 31], ["10 services", 35, 31], ["20 services", 35, 31]],
+    text: "Making a failure twice or half as expensive barely moves the saving.",
+  },
+  life: {
+    label: "Value of unused engine life",
+    points: [["0.005 a flight", 23, 21], ["0.01 a flight", 35, 31], ["0.02 a flight", 46, 43]],
+    text: "This is the assumption that matters. The more an unused flight is worth, the more there is to save by not servicing early.",
+  },
+} as const;
+
+function Savings() {
+  const [k, setK] = useState<keyof typeof SAVINGS>("life");
+  const [i, setI] = useState(1);
+  const [, plan, rule] = SAVINGS[k].points[i];
+  return (
+    <div className="demo">
+      <h3>How much the saving depends on my assumptions</h3>
+      <Seg label="Assumption to change" value={k} onChange={(v) => { setK(v); setI(1); }} options={[{ key: "life", label: SAVINGS.life.label }, { key: "failure", label: SAVINGS.failure.label }]} />
+      <div className="savings">
+        <div>
+          <input type="range" min={0} max={2} step={1} value={i} onChange={(e) => setI(+e.target.value)} aria-label={SAVINGS[k].label} aria-valuetext={SAVINGS[k].points[i][0]} />
+          <p className="ticks">{SAVINGS[k].points.map(([t], n) => <button key={t} aria-pressed={i === n} onClick={() => setI(n)}>{t}</button>)}</p>
+          <p className="savings-text">{SAVINGS[k].text}</p>
+        </div>
+        <dl aria-live="polite">
+          <div><dt>OR-Tools plan</dt><dd>{plan}%</dd><i style={{ transform: `scaleX(${plan / 50})` }} /></div>
+          <div className="second"><dt>Simple threshold rule</dt><dd>{rule}%</dd><i style={{ transform: `scaleX(${rule / 50})` }} /></div>
+        </dl>
+      </div>
+      <p className="note">Saved against servicing at a fixed age, in simulation. Costs are counted in services: one service costs 1.</p>
+    </div>
+  );
+}
+
+/* ---------- Kost.in ---------- */
+type House = { name: string; walk: number; price: number; extras: number };
+const HOUSES: House[] = [
+  { name: "House A", walk: 300, price: 1400, extras: 8 },
+  { name: "House B", walk: 700, price: 800, extras: 11 },
+  { name: "House C", walk: 1500, price: 550, extras: 7 },
+  { name: "House D", walk: 900, price: 1800, extras: 17 },
+];
+const WEIGHTS = [
+  { key: "walk", label: "Short walk" },
+  { key: "price", label: "Low price" },
+  { key: "extras", label: "Facilities" },
+] as const;
+type Key = (typeof WEIGHTS)[number]["key"];
+const START: Record<Key, number> = { walk: 50, price: 30, extras: 20 };
+
+const range = (k: Key) => {
+  const v = HOUSES.map((h) => h[k]);
+  return [Math.min(...v), Math.max(...v)];
+};
+const part = (h: House, k: Key) => {
+  const [min, max] = range(k);
+  return k === "extras" ? (h[k] - min) / (max - min) : (max - h[k]) / (max - min);
+};
+
+export function KostinDemo() {
+  const [w, setW] = useState(START);
+  const total = w.walk + w.price + w.extras || 1;
+  const ranked = HOUSES.map((h) => ({ ...h, score: WEIGHTS.reduce((s, { key }) => s + (w[key] / total) * part(h, key), 0) })).sort((a, b) => b.score - a.score);
+  const same = WEIGHTS.every(({ key }) => w[key] === START[key]);
+  return (
+    <>
+      <div className="demo">
+        <h3>Change what matters and watch the ranking</h3>
+        <p>This is the scoring formula from the app, on four made-up houses.</p>
+        <div className="rank">
+          <div className="weights">
+            {WEIGHTS.map(({ key, label }) => (
+              <label key={key}>
+                <span>{label}<b>{Math.round((w[key] / total) * 100)}%</b></span>
+                <input type="range" min={0} max={100} step={5} value={w[key]} onChange={(e) => setW({ ...w, [key]: +e.target.value })} />
+              </label>
+            ))}
+            <button className="btn small" disabled={same} onClick={() => setW(START)}>Use the weights from the app</button>
+          </div>
+          <ol className="ranked">
+            {ranked.map((h) => (
+              <motion.li layout key={h.name} transition={{ duration: 0.3, ease: [0.2, 0.8, 0.2, 1] }}>
+                <div>
+                  <b>{h.name}</b>
+                  <span>{h.walk.toLocaleString("en-US")} m walk, Rp{h.price.toLocaleString("en-US")},000 a month, {h.extras} facilities</span>
+                </div>
+                <strong>{h.score.toFixed(2)}</strong>
+                <i style={{ transform: `scaleX(${h.score})` }} />
+              </motion.li>
+            ))}
+          </ol>
+        </div>
+      </div>
+      <div className="demo">
+        <h3>The live map</h3>
+        <Zoom src="/assets/kostin-map.webp" alt="Kost.in map page with search filters, a walking route drawn from a boarding house to campus, and the details of that house" caption="A walking route of 1.5 km, drawn along the real roads. The interface is in Indonesian." />
+      </div>
+    </>
   );
 }
 
@@ -36,39 +159,42 @@ const STAGES = [
 
 export function StreamingDemo() {
   const [s, setS] = useState(0);
+  const [auto, setAuto] = useState(false);
+  const flow = useRef<HTMLDivElement>(null);
+  // Plays through once when it comes into view, and stops as soon as someone takes over.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      setAuto(true);
+    }, { threshold: 1 });
+    io.observe(flow.current!);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!auto || s === STAGES.length - 1) return;
+    const t = setTimeout(() => setS(s + 1), 2400);
+    return () => clearTimeout(t);
+  }, [auto, s]);
   return (
     <>
       <div className="demo">
-        <span className="demo-label">Kappa architecture. Click a stage.</span>
-        <div className="flow">
+        <h3>Follow an event through the pipeline</h3>
+        <div className="pipe" role="group" aria-label="Pipeline stages" ref={flow} style={{ "--at": s / (STAGES.length - 1) } as React.CSSProperties}>
           {STAGES.map((st, i) => (
-            <span key={st.name} style={{ display: "contents" }}>
-              <motion.button className={s === i ? "on" : ""} onClick={() => setS(i)} whileHover={{ y: -3 }} whileTap={{ scale: 0.94 }} aria-pressed={s === i}>
-                {st.name}
-              </motion.button>
-              {i < STAGES.length - 1 && (
-                <motion.span className="arr" animate={{ x: [0, 4, 0] }} transition={{ duration: 1.4, repeat: Infinity, delay: i * 0.15 }}>
-                  →
-                </motion.span>
-              )}
-            </span>
+            <button key={st.name} aria-pressed={s === i} data-past={i <= s ? "" : undefined} onClick={() => { setAuto(false); setS(i); }}>{st.name}</button>
           ))}
         </div>
-        <div className="flow-desc">
-          <AnimatePresence mode="wait">
-            <motion.p key={s} style={{ margin: 0, color: "var(--tx)" }} {...swap}>
-              <b>{STAGES[s].name}.</b> {STAGES[s].text}
-            </motion.p>
-          </AnimatePresence>
-        </div>
+        <p className="flow-text" aria-live="polite" key={s}>{STAGES[s].text}</p>
       </div>
       <div className="demo">
-        <span className="demo-label">Streamlit dashboard. Swipe or pick a tab.</span>
-        <ImgSlider id="dash" items={DASH} />
+        <h3>Power BI report</h3>
+        <ImgSlider label="Power BI pages" items={PBI} />
       </div>
       <div className="demo">
-        <span className="demo-label">Power BI report. Swipe or pick a page.</span>
-        <ImgSlider id="pbi" items={PBI} light />
+        <h3>Streamlit dashboard</h3>
+        <ImgSlider label="Dashboard tabs" items={DASH} dark />
       </div>
     </>
   );
@@ -89,156 +215,49 @@ const PBI = [
 
 type Slide = { key: string; label: string; src: string; alt: string; cap: string };
 
-function ImgSlider({ id, items, light = false }: { id: string; items: readonly Slide[]; light?: boolean }) {
+function ImgSlider({ label, items, dark = false }: { label: string; items: readonly Slide[]; dark?: boolean }) {
   const [i, setI] = useState(0);
-  const [w, setW] = useState(0);
-  const ref = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+
+  // The strip is a normal scroll container, so swiping works without extra code.
   useEffect(() => {
-    const el = ref.current;
+    const el = track.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setW(el.offsetWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
+    const onScroll = () => setI(Math.round(el.scrollLeft / el.clientWidth));
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
   }, []);
-  const go = (n: number) => setI(Math.max(0, Math.min(items.length - 1, n)));
+  const go = (n: number) => {
+    const el = track.current;
+    if (!el) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: n * el.clientWidth, behavior: calm ? "auto" : "smooth" });
+  };
   return (
     <>
-      <Seg id={id} value={items[i].key} onChange={(k) => go(items.findIndex((d) => d.key === k))} options={items.map((d) => ({ key: d.key, label: d.label }))} />
-      <div className="slider" ref={ref} style={light ? { background: "#f3f4f6" } : undefined}>
-        <motion.div
-          className="slider-track"
-          drag="x"
-          dragConstraints={{ left: -w * (items.length - 1), right: 0 }}
-          dragElastic={0.15}
-          animate={{ x: -i * w }}
-          transition={{ type: "spring", stiffness: 260, damping: 30 }}
-          onDragEnd={(_, info) => {
-            if (info.offset.x < -w / 5 || info.velocity.x < -400) go(i + 1);
-            else if (info.offset.x > w / 5 || info.velocity.x > 400) go(i - 1);
-          }}
-        >
-          {items.map((d) => (
-            <div className="slide" key={d.key}>
-              <img src={d.src} alt={d.alt} draggable={false} />
-            </div>
-          ))}
-        </motion.div>
+      <Seg label={label} value={items[i].key} onChange={(k) => go(items.findIndex((d) => d.key === k))} options={items.map((d) => ({ key: d.key, label: d.label }))} />
+      <div className={`slider ${dark ? "dark" : ""}`} ref={track} tabIndex={0} aria-label={label}>
+        {items.map((d) => <img key={d.key} src={d.src} alt={d.alt} loading="lazy" />)}
       </div>
-      <div className="slider-bar">
-        <AnimatePresence mode="wait">
-          <motion.p key={i} className="figcap" style={{ margin: 0, flex: 1, minWidth: 200 }} {...swap}>
-            {items[i].cap}
-          </motion.p>
-        </AnimatePresence>
-        <div className="arrows">
-          <a className="full" href={items[i].src} target="_blank" rel="noopener">Full size ↗</a>
-          <button onClick={() => go(i - 1)} disabled={i === 0} aria-label="Previous tab">←</button>
-          <button onClick={() => go(i + 1)} disabled={i === items.length - 1} aria-label="Next tab">→</button>
-        </div>
-      </div>
+      <p className="slider-cap">
+        {items[i].cap} <a href={items[i].src} target="_blank" rel="noopener">Open full size</a>
+      </p>
     </>
   );
 }
 
 /* ---------- Anemify ---------- */
-const SCREENS = [
-  { src: "/assets/anemify-camera.webp", label: "Guided camera and ROI crop, with a sample photo" },
-  { src: "/assets/anemify-reject.webp", label: "Invalid photo rejected: a keyboard fails the Mahalanobis-distance OOD check" },
-  { src: "/assets/anemify-result.webp", label: "Calibrated risk score with each photo's score and next steps" },
-];
-const MODELS = {
-  palm: { v: 0.86, t: "Palm model. Sensitivity 0.91, specificity 0.67." },
-  eye: { v: 0.73, t: "Eye model alone separates poorly (specificity 0.49), so its score is fused with the palm model." },
-  fusion: { v: 0.89, t: "Fusion of palm and eye scores on 1,000 simulated pairs. Sensitivity 0.89, specificity 0.74." },
-} as const;
-
 export function AnemifyDemo() {
-  const [scr, setScr] = useState(0);
-  const [m, setM] = useState<keyof typeof MODELS>("palm");
   return (
     <>
       <div className="demo">
-        <span className="demo-label">On the device. Tap a step.</span>
-        <div className="phone-demo">
-          <div>
-            <div className="phone">
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.div
-                  key={scr}
-                  className="screen"
-                  tabIndex={0}
-                  aria-label={`${SCREENS[scr].label}. Scroll to see the full screen.`}
-                  initial={{ opacity: 0, x: 60, rotate: 4 }}
-                  animate={{ opacity: 1, x: 0, rotate: 0 }}
-                  exit={{ opacity: 0, x: -60, rotate: -4 }}
-                  transition={{ type: "spring", stiffness: 260, damping: 26 }}
-                >
-                  <img src={SCREENS[scr].src} alt={SCREENS[scr].label} />
-                </motion.div>
-              </AnimatePresence>
-            </div>
-            <motion.p className="scroll-hint" animate={{ y: [0, 4, 0] }} transition={{ duration: 1.6, repeat: Infinity }}>
-              ↕ scroll inside the phone
-            </motion.p>
-          </div>
-          <div className="opts">
-            {SCREENS.map((s, i) => (
-              <motion.button key={s.src} className={scr === i ? "on" : ""} onClick={() => setScr(i)} whileHover={{ x: 4 }} whileTap={{ scale: 0.97 }} aria-pressed={scr === i}>
-                {s.label}
-              </motion.button>
-            ))}
-            <p style={{ fontSize: 15, margin: "6px 0 0" }}>An 8.5 MB TensorFlow Lite model scores on the device, with no server and no upload.</p>
-          </div>
-        </div>
-      </div>
-      <div className="demo demo-grid">
-        <div>
-          <span className="demo-label">Compare test AUC</span>
-          <Seg id="anem" value={m} onChange={setM} options={[{ key: "palm", label: "Palm" }, { key: "eye", label: "Eye" }, { key: "fusion", label: "Fusion" }]} />
-          <AnimatePresence mode="wait">
-            <motion.div key={m} className="bignum" style={{ color: "var(--c1)" }} {...swap}>
-              {MODELS[m].v.toFixed(2)}
-            </motion.div>
-          </AnimatePresence>
-          <div className="meter">
-            <motion.i style={{ background: "var(--c1)" }} animate={{ width: `${MODELS[m].v * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 16 }} />
-          </div>
-          <p style={{ margin: 0 }}>{MODELS[m].t}</p>
-        </div>
-        <Zoom src="/assets/anemify-roc.webp" alt="ROC curves for the eye, palm and PDR fusion models on the test set" caption="ROC curves on the test set." />
-      </div>
-    </>
-  );
-}
-
-/* ---------- Ames ---------- */
-const SEGS = {
-  premium: { price: 266872, text: "945 houses · 1,977 sq ft · quality 7.6/10" },
-  standard: { price: 139818, text: "1,985 houses · 1,273 sq ft · quality 5.4/10" },
-} as const;
-
-export function AmesDemo() {
-  const [g, setG] = useState<keyof typeof SEGS>("premium");
-  return (
-    <>
-      <div className="demo demo-grid">
-        <div>
-          <span className="demo-label">Two housing segments. Pick one.</span>
-          <Seg id="ames" value={g} onChange={setG} options={[{ key: "standard", label: "Standard / mid-range" }, { key: "premium", label: "Premium" }]} />
-          <AnimatePresence mode="wait">
-            <motion.div key={g} className="bignum" style={{ color: "var(--c3)" }} {...swap}>
-              ${SEGS[g].price.toLocaleString("en-US")}
-            </motion.div>
-          </AnimatePresence>
-          <p style={{ margin: "8px 0 0" }}>Average sale price. {SEGS[g].text}</p>
-          <div className="meter">
-            <motion.i style={{ background: "var(--c3)" }} animate={{ width: `${(SEGS[g].price / 266872) * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 16 }} />
-          </div>
-        </div>
-        <Zoom src="/assets/ames-pca.webp" alt="K-Means clusters shown on two PCA dimensions" caption="K-Means clusters on two PCA dimensions." />
+        <h3>On the phone</h3>
+        <PhoneDemo />
       </div>
       <div className="demo">
-        <Zoom src="/assets/ames-boxplot.webp" alt="Box plot of sale price by overall build quality" caption="Median sale price rises with build quality." />
+        <h3>How careful should it be?</h3>
+        <p>Every screening tool trades missed cases for false alarms. Move the slider to feel that trade.</p>
+        <RocDemo />
       </div>
     </>
   );
